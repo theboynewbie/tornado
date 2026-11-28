@@ -25,7 +25,6 @@ target_include_directories(tornado PRIVATE
 
 target_compile_definitions(tornado PRIVATE
     CPPHTTPLIB_OPENSSL_SUPPORT
-    CPPHTTPLIB_ZLIB_SUPPORT=0
 )
 
 target_compile_options(tornado PRIVATE

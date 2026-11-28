@@ -49,7 +49,7 @@ COPY --chown=tornado:tornado web/ /app/web/
 
 USER tornado
 
-ENV PORT=8080 \
+ENV PORT=7000 \
     TORNADO_HOST=0.0.0.0 \
     TORNADO_WORKERS=0 \
     TORNADO_SEGMENTS=8 \
@@ -58,9 +58,9 @@ ENV PORT=8080 \
     TORNADO_TTL_MINUTES=60 \
     TORNADO_MAX_FILE_MB=4096
 
-EXPOSE 8080
+EXPOSE 7000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD curl -fsS http://127.0.0.1:8080/api/health || exit 1
+    CMD curl -fsS http://127.0.0.1:7000/api/health || exit 1
 
 ENTRYPOINT ["/usr/local/bin/tornado"]

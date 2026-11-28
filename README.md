@@ -18,7 +18,7 @@ Web-based media downloader written in C++20 with multicore worker scheduling and
 1. Open **Stacks > Add stack** in Portainer.
 2. Select **Repository** as the build method.
 3. Set Repository URL to `https://github.com/theboynewbie/tornado.git` and Compose path to `docker-compose.yml`.
-4. Deploy the stack. Tornado will be available on port `8080`.
+4. Deploy the stack. Tornado will be available on port `7000`.
 
 ### Option 2: Portainer Stack using Prebuilt GHCR Image
 
@@ -28,7 +28,7 @@ Paste the contents of `portainer-stack.yml` into **Stacks > Add stack > Web edit
 
 | Variable | Default | Description |
 |---|---|---|
-| `PORT` | `8080` | HTTP listen port |
+| `PORT` | `7000` | HTTP listen port |
 | `TORNADO_HOST` | `0.0.0.0` | Bind address |
 | `TORNADO_WORKERS` | `0` | Worker thread count (`0` = auto-detect CPU cores, minimum 2) |
 | `TORNADO_SEGMENTS` | `8` | Parallel HTTP range connections per direct stream (`1` to `16`) |

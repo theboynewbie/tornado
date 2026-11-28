@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <string>
@@ -10,7 +11,7 @@ namespace tornado {
 
 struct Config {
     std::string host = "0.0.0.0";
-    int port = 8080;
+    int port = 7000;
     unsigned int workers = 0;
     unsigned int segments = 8;
     std::filesystem::path download_dir = "/data/downloads";
