@@ -274,7 +274,7 @@ int run_server(const Config& cfg, JobManager& manager) {
                         if (!s_part.empty()) {
                             start = std::stoull(s_part);
                             if (!e_part.empty()) {
-                                end = std::min(total_size - 1, std::stoull(e_part));
+                                end = std::min<uint64_t>(total_size - 1, static_cast<uint64_t>(std::stoull(e_part)));
                             }
                             is_range = true;
                         } else if (!e_part.empty()) {
