@@ -4,12 +4,14 @@
 #include <atomic>
 #include <chrono>
 #include <csignal>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <httplib.h>
@@ -83,7 +85,9 @@ int run_server(const Config& cfg, JobManager& manager) {
             return;
         }
 
-        std::string url = body.value("url", "");
+        std::string url = (body.is_object() && body.contains("url") && body["url"].is_string())
+            ? body["url"].get<std::string>()
+            : "";
         std::string err;
         int status = 500;
         nlohmann::json result = manager.probe_url(url, err, status);
@@ -103,8 +107,12 @@ int run_server(const Config& cfg, JobManager& manager) {
             return;
         }
 
-        std::string preset_id = body.value("preset_id", "best");
-        unsigned int segments = body.value("segments", cfg.segments);
+        std::string preset_id = (body.is_object() && body.contains("preset_id") && body["preset_id"].is_string())
+            ? body["preset_id"].get<std::string>()
+            : "best";
+        unsigned int segments = (body.is_object() && body.contains("segments") && body["segments"].is_number_integer())
+            ? static_cast<unsigned int>(std::max(1, body["segments"].get<int>()))
+            : cfg.segments;
         std::vector<std::string> urls;
 
         if (body.contains("urls") && body["urls"].is_array()) {
@@ -154,7 +162,7 @@ int run_server(const Config& cfg, JobManager& manager) {
     });
 
     svr.Get(R"(/api/jobs/([A-Za-z0-9_-]+))", [&](const httplib::Request& req, httplib::Response& res) {
-        auto job = manager.get_job(req.matches[1]);
+        auto job = manager.get_job(req.matches[1].str());
         if (!job.has_value()) {
             send_json(res, 404, {{"error", "Job not found."}});
             return;
@@ -164,7 +172,7 @@ int run_server(const Config& cfg, JobManager& manager) {
 
     svr.Delete(R"(/api/jobs/([A-Za-z0-9_-]+))", [&](const httplib::Request& req, httplib::Response& res) {
         bool was_active = false;
-        if (!manager.cancel_or_remove(req.matches[1], was_active)) {
+        if (!manager.cancel_or_remove(req.matches[1].str(), was_active)) {
             send_json(res, 404, {{"error", "Job not found."}});
             return;
         }
@@ -173,7 +181,7 @@ int run_server(const Config& cfg, JobManager& manager) {
 
     svr.Post(R"(/api/jobs/([A-Za-z0-9_-]+)/retry)", [&](const httplib::Request& req, httplib::Response& res) {
         std::string err;
-        auto job = manager.retry_job(req.matches[1], err);
+        auto job = manager.retry_job(req.matches[1].str(), err);
         if (!job.has_value()) {
             send_json(res, 400, {{"error", err}});
             return;
@@ -232,7 +240,7 @@ int run_server(const Config& cfg, JobManager& manager) {
     });
 
     svr.Get(R"(/api/files/([A-Za-z0-9_-]+))", [&](const httplib::Request& req, httplib::Response& res) {
-        auto job = manager.get_job(req.matches[1]);
+        auto job = manager.get_job(req.matches[1].str());
         if (!job.has_value() || job->status != JobStatus::Completed || job->file_path.empty()) {
             send_json(res, 404, {{"error", "File is not available."}});
             return;

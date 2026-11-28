@@ -3,10 +3,15 @@
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <future>
+#include <memory>
 #include <sstream>
+#include <string_view>
+#include <thread>
 
 #include "platform.hpp"
 #include "process_runner.hpp"
@@ -17,6 +22,32 @@ namespace fs = std::filesystem;
 namespace tornado {
 
 namespace {
+
+std::string json_str(const nlohmann::json& obj, const char* key, const std::string& fallback = "") {
+    if (!obj.is_object() || !obj.contains(key)) {
+        return fallback;
+    }
+    const auto& val = obj[key];
+    return val.is_string() ? val.get<std::string>() : fallback;
+}
+
+int json_int(const nlohmann::json& obj, const char* key, int fallback = 0) {
+    if (!obj.is_object() || !obj.contains(key)) {
+        return fallback;
+    }
+    const auto& val = obj[key];
+    if (val.is_number_integer()) return val.get<int>();
+    if (val.is_number_float()) return static_cast<int>(val.get<double>());
+    return fallback;
+}
+
+double json_dbl(const nlohmann::json& obj, const char* key, double fallback = 0.0) {
+    if (!obj.is_object() || !obj.contains(key)) {
+        return fallback;
+    }
+    const auto& val = obj[key];
+    return val.is_number() ? val.get<double>() : fallback;
+}
 
 int64_t unix_now() {
     return std::chrono::duration_cast<std::chrono::seconds>(
@@ -121,15 +152,15 @@ FormatPick resolve_format_pick(const nlohmann::json& raw, const std::string& pre
             const nlohmann::json* best_a = nullptr;
             double best_abr = -1.0;
             for (const auto& f : raw["formats"]) {
-                std::string vcodec = f.value("vcodec", "none");
-                std::string acodec = f.value("acodec", "none");
-                std::string url = f.value("url", "");
-                std::string proto = f.value("protocol", "");
+                std::string vcodec = json_str(f, "vcodec", "none");
+                std::string acodec = json_str(f, "acodec", "none");
+                std::string url = json_str(f, "url", "");
+                std::string proto = json_str(f, "protocol", "");
                 if (url.empty() || is_manifest_or_segmented_url(url, proto)) {
                     continue;
                 }
                 if (vcodec == "none" && acodec != "none") {
-                    double abr = f.value("abr", 0.0);
+                    double abr = json_dbl(f, "abr", 0.0);
                     if (!best_a || abr > best_abr) {
                         best_a = &f;
                         best_abr = abr;
@@ -138,7 +169,7 @@ FormatPick resolve_format_pick(const nlohmann::json& raw, const std::string& pre
             }
             if (best_a) {
                 pick.can_use_native_segmented = true;
-                pick.audio_url = best_a->value("url", "");
+                pick.audio_url = json_str(*best_a, "url", "");
                 pick.audio_headers = extract_headers(*best_a);
             }
         }
@@ -170,14 +201,14 @@ FormatPick resolve_format_pick(const nlohmann::json& raw, const std::string& pre
     double best_audio_abr = -1.0;
 
     for (const auto& f : raw["formats"]) {
-        std::string url = f.value("url", "");
-        std::string proto = f.value("protocol", "");
+        std::string url = json_str(f, "url", "");
+        std::string proto = json_str(f, "protocol", "");
         if (url.empty() || is_manifest_or_segmented_url(url, proto)) {
             continue;
         }
-        std::string vcodec = f.value("vcodec", "none");
-        std::string acodec = f.value("acodec", "none");
-        int h = f.value("height", 0);
+        std::string vcodec = json_str(f, "vcodec", "none");
+        std::string acodec = json_str(f, "acodec", "none");
+        int h = json_int(f, "height", 0);
 
         if (vcodec != "none" && acodec != "none") {
             if (target_h == 0 || h <= target_h) {
@@ -188,7 +219,7 @@ FormatPick resolve_format_pick(const nlohmann::json& raw, const std::string& pre
             }
         } else if (vcodec != "none" && acodec == "none") {
             if (target_h == 0 || h <= target_h) {
-                double tbr = f.value("tbr", 0.0);
+                double tbr = json_dbl(f, "tbr", 0.0);
                 if (!best_video || h > best_video_h || (h == best_video_h && tbr > best_video_tbr)) {
                     best_video = &f;
                     best_video_h = h;
@@ -196,7 +227,7 @@ FormatPick resolve_format_pick(const nlohmann::json& raw, const std::string& pre
                 }
             }
         } else if (vcodec == "none" && acodec != "none") {
-            double abr = f.value("abr", 0.0);
+            double abr = json_dbl(f, "abr", 0.0);
             if (!best_audio || abr > best_audio_abr) {
                 best_audio = &f;
                 best_audio_abr = abr;
@@ -208,18 +239,18 @@ FormatPick resolve_format_pick(const nlohmann::json& raw, const std::string& pre
     if (best_video && best_audio && (!best_muxed || best_video_h > best_muxed_h)) {
         pick.can_use_native_segmented = true;
         pick.needs_mux = true;
-        pick.video_url = best_video->value("url", "");
-        pick.audio_url = best_audio->value("url", "");
+        pick.video_url = json_str(*best_video, "url", "");
+        pick.audio_url = json_str(*best_audio, "url", "");
         pick.video_headers = extract_headers(*best_video);
         pick.audio_headers = extract_headers(*best_audio);
-        std::string vext = best_video->value("ext", "mp4");
+        std::string vext = json_str(*best_video, "ext", "mp4");
         pick.target_ext = (vext == "webm" && preset_id == "best") ? "mkv" : "mp4";
     } else if (best_muxed) {
         pick.can_use_native_segmented = true;
         pick.needs_mux = false;
-        pick.video_url = best_muxed->value("url", "");
+        pick.video_url = json_str(*best_muxed, "url", "");
         pick.video_headers = extract_headers(*best_muxed);
-        pick.target_ext = best_muxed->value("ext", "mp4");
+        pick.target_ext = json_str(*best_muxed, "ext", "mp4");
     }
 
     return pick;
@@ -307,17 +338,17 @@ nlohmann::json JobManager::build_probe_payload(
     const std::string& url,
     const std::string& platform
 ) {
-    std::string title = raw.value("title", "Untitled Media");
-    std::string uploader = raw.value("uploader", raw.value("channel", ""));
-    std::string thumbnail = raw.value("thumbnail", "");
-    int duration = raw.value("duration", 0);
+    std::string title = json_str(raw, "title", "Untitled Media");
+    std::string uploader = json_str(raw, "uploader", json_str(raw, "channel", ""));
+    std::string thumbnail = json_str(raw, "thumbnail", "");
+    int duration = json_int(raw, "duration", 0);
 
     std::vector<int> heights;
     if (raw.contains("formats") && raw["formats"].is_array()) {
         for (const auto& f : raw["formats"]) {
-            std::string vcodec = f.value("vcodec", "none");
+            std::string vcodec = json_str(f, "vcodec", "none");
             if (vcodec != "none") {
-                int h = f.value("height", 0);
+                int h = json_int(f, "height", 0);
                 if (h >= 240) {
                     heights.push_back(h);
                 }
@@ -507,8 +538,8 @@ void JobManager::execute_job(const std::shared_ptr<JobEntry>& entry) {
         }
     }
 
-    std::string title = raw_meta.is_object() ? raw_meta.value("title", "tornado_media") : "tornado_media";
-    std::string thumb = raw_meta.is_object() ? raw_meta.value("thumbnail", "") : "";
+    std::string title = json_str(raw_meta, "title", "tornado_media");
+    std::string thumb = json_str(raw_meta, "thumbnail", "");
     std::string safe_base = sanitize_filename(title, job_id);
 
     FormatPick pick = raw_meta.is_object() ? resolve_format_pick(raw_meta, preset_id) : FormatPick{};
