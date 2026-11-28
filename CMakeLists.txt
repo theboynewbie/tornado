@@ -7,7 +7,6 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(Threads REQUIRED)
 find_package(CURL REQUIRED)
-find_package(OpenSSL REQUIRED)
 find_package(nlohmann_json REQUIRED)
 
 add_executable(tornado
@@ -20,11 +19,10 @@ add_executable(tornado
 
 target_include_directories(tornado PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
-    ${CMAKE_CURRENT_SOURCE_DIR}/third_party
 )
 
-target_compile_definitions(tornado PRIVATE
-    CPPHTTPLIB_OPENSSL_SUPPORT
+target_include_directories(tornado SYSTEM PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party
 )
 
 target_compile_options(tornado PRIVATE
@@ -37,7 +35,5 @@ target_compile_options(tornado PRIVATE
 target_link_libraries(tornado PRIVATE
     Threads::Threads
     CURL::libcurl
-    OpenSSL::SSL
-    OpenSSL::Crypto
     nlohmann_json::nlohmann_json
 )
