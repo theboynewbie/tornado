@@ -1,0 +1,9 @@
+build/
+cmake-build-*/
+downloads/
+*.o
+*.obj
+*.exe
+.DS_Store
+Thumbs.db
+.env

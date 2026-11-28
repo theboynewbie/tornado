@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TORNADO | Multicore Media Downloader</title>
+  <link rel="icon" type="image/png" href="assets/logo-light.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('tornado_theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var theme = saved === 'dark' || saved === 'light' ? saved : (prefersDark ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#capture" class="brand-lockup" aria-label="Tornado Downloader home">
+        <img
+          id="brand-logo"
+          src="assets/logo-light.png"
+          alt="Tornado Download logo"
+          width="52"
+          height="52"
+          fetchpriority="high"
+        >
+        <span class="brand-text">
+          <span class="brand-name">TORNADO</span>
+          <span class="brand-sub">C++20 Multicore Engine</span>
+        </span>
+      </a>
+
+      <nav class="header-nav" aria-label="Workspace sections">
+        <a href="#capture" class="nav-link">Downloader</a>
+        <a href="#queue" class="nav-link">Queue <span id="nav-queue-count" class="nav-count">0</span></a>
+      </nav>
+
+      <div class="header-actions">
+        <div id="connection-status" class="status-pill" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="connection-label">Connecting</span>
+        </div>
+
+        <button
+          type="button"
+          id="theme-toggle"
+          class="btn btn-secondary theme-toggle"
+          aria-pressed="false"
+          aria-label="Switch to dark theme"
+        >
+          <svg id="theme-icon-sun" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+          </svg>
+          <svg id="theme-icon-moon" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+          <span id="theme-label">Dark</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1" class="container main-workspace">
+    <section id="capture" class="capture-section" aria-labelledby="capture-heading">
+      <div class="section-intro">
+        <h1 id="capture-heading">Download media at full link speed</h1>
+        <p class="lead">
+          Paste a link from YouTube, Instagram, TikTok, or Threads. Tornado splits direct streams across parallel HTTP range connections and merges media on your host CPU cores.
+        </p>
+      </div>
+
+      <div class="capture-grid">
+        <form id="capture-form" class="panel capture-panel" novalidate>
+          <div class="panel-header">
+            <div class="mode-switch" role="group" aria-label="Input mode">
+              <button type="button" id="mode-single" class="mode-btn is-active" aria-pressed="true">Single Link</button>
+              <button type="button" id="mode-batch" class="mode-btn" aria-pressed="false">Batch Links</button>
+            </div>
+            <div id="platform-indicator" class="platform-indicator" hidden>
+              <span id="platform-name">Detected</span>
+            </div>
+          </div>
+
+          <div id="single-input-group" class="field-group">
+            <label for="url-input" class="field-label">Media URL</label>
+            <div class="input-row">
+              <input
+                type="url"
+                id="url-input"
+                name="url"
+                class="text-input"
+                placeholder="https://www.youtube.com/watch?v=..."
+                autocomplete="off"
+                spellcheck="false"
+                aria-describedby="url-help url-error"
+              >
+              <button type="button" id="paste-btn" class="btn btn-secondary">Paste</button>
+              <button type="button" id="clear-btn" class="btn btn-ghost">Clear</button>
+            </div>
+          </div>
+
+          <div id="batch-input-group" class="field-group" hidden>
+            <label for="batch-input" class="field-label">Media URLs (one per line, up to 25)</label>
+            <textarea
+              id="batch-input"
+              name="urls"
+              class="text-input textarea-input"
+              rows="4"
+              placeholder="https://www.youtube.com/watch?v=...&#10;https://www.tiktok.com/@user/video/..."
+              spellcheck="false"
+              aria-describedby="url-help url-error"
+            ></textarea>
+            <div class="batch-tools">
+              <button type="button" id="batch-clear-btn" class="btn btn-ghost">Clear List</button>
+            </div>
+          </div>
+
+          <p id="url-help" class="field-hint">
+            Supported hosts: youtube.com, youtu.be, instagram.com, tiktok.com, threads.net, threads.com
+          </p>
+          <p id="url-error" class="field-error" role="alert" hidden></p>
+
+          <div class="form-actions">
+            <button type="submit" id="primary-action-btn" class="btn btn-accent">
+              Analyze URL
+            </button>
+            <button type="button" id="quick-download-btn" class="btn btn-secondary">
+              Download Best Immediately
+            </button>
+          </div>
+        </form>
+
+        <aside class="panel engine-panel" aria-labelledby="engine-heading">
+          <h2 id="engine-heading" class="panel-title">Transfer Settings</h2>
+
+          <div class="control-block">
+            <span id="segments-label" class="field-label">Parallel Range Connections</span>
+            <div class="segment-group" role="radiogroup" aria-labelledby="segments-label">
+              <button type="button" class="seg-btn" role="radio" aria-checked="false" data-segments="4">4 threads</button>
+              <button type="button" class="seg-btn is-selected" role="radio" aria-checked="true" data-segments="8">8 threads</button>
+              <button type="button" class="seg-btn" role="radio" aria-checked="false" data-segments="16">16 threads</button>
+            </div>
+          </div>
+
+          <div class="control-block">
+            <label for="quick-preset-select" class="field-label">Quick / Batch Preset</label>
+            <select id="quick-preset-select" class="select-input">
+              <option value="best">Best Original (MP4 / Source)</option>
+              <option value="2160p">2160p 4K MP4</option>
+              <option value="1080p">1080p Full HD MP4</option>
+              <option value="720p">720p HD MP4</option>
+              <option value="mp3_320">MP3 320 kbps Audio</option>
+              <option value="m4a_best">M4A Best Audio</option>
+              <option value="opus_best">OPUS Best Audio</option>
+            </select>
+          </div>
+
+          <dl class="spec-list">
+            <div class="spec-row">
+              <dt>Direct HTTP</dt>
+              <dd>Parallel range + pwrite</dd>
+            </div>
+            <div class="spec-row">
+              <dt>HLS / DASH</dt>
+              <dd>Multicore fragment sync</dd>
+            </div>
+            <div class="spec-row">
+              <dt>Muxing</dt>
+              <dd>Zero-reencode stream copy</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+
+    <section id="inspector" class="inspector-section" aria-labelledby="inspector-heading">
+      <div class="panel inspector-panel">
+        <div class="inspector-header">
+          <h2 id="inspector-heading" class="panel-title">Media Inspector</h2>
+          <button type="button" id="inspector-dismiss" class="btn btn-ghost" hidden>Close</button>
+        </div>
+
+        <div id="inspector-empty" class="state-box">
+          <p class="state-title">No media inspected yet</p>
+          <p class="state-desc">Enter a supported video URL above and select Analyze URL to choose an exact resolution or audio format.</p>
+        </div>
+
+        <div id="inspector-loading" class="state-box" hidden>
+          <div class="spinner" aria-hidden="true"></div>
+          <p class="state-title">Inspecting media streams</p>
+          <p class="state-desc">Resolving title, duration, and available video or audio streams from source.</p>
+        </div>
+
+        <div id="inspector-error" class="state-box state-box-error" role="alert" hidden>
+          <p class="state-title">Inspection failed</p>
+          <p id="inspector-error-msg" class="state-desc"></p>
+          <button type="button" id="inspector-retry-btn" class="btn btn-secondary">Retry Analysis</button>
+        </div>
+
+        <div id="inspector-loaded" class="inspector-loaded" hidden>
+          <div class="media-summary">
+            <div class="thumb-frame">
+              <img
+                id="probe-thumb"
+                alt="Video thumbnail preview"
+                width="320"
+                height="180"
+                hidden
+              >
+              <div id="probe-thumb-fallback" class="thumb-fallback" aria-hidden="true">
+                NO PREVIEW
+              </div>
+            </div>
+            <div class="media-meta">
+              <span id="probe-platform" class="meta-platform"></span>
+              <h3 id="probe-title" class="media-title"></h3>
+              <p id="probe-details" class="media-details"></p>
+            </div>
+          </div>
+
+          <div class="format-picker">
+            <div class="format-tabs" role="tablist" aria-label="Format categories">
+              <button type="button" role="tab" id="tab-video" aria-selected="true" aria-controls="panel-formats" data-category="video_audio" tabindex="0">Video + Audio</button>
+              <button type="button" role="tab" id="tab-audio" aria-selected="false" aria-controls="panel-formats" data-category="audio" tabindex="-1">Audio Only</button>
+              <button type="button" role="tab" id="tab-original" aria-selected="false" aria-controls="panel-formats" data-category="original" tabindex="-1">Original</button>
+            </div>
+
+            <div id="panel-formats" role="tabpanel" aria-labelledby="tab-video" class="format-grid"></div>
+
+            <div class="inspector-actions">
+              <button type="button" id="start-download-btn" class="btn btn-accent">
+                Start Download
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="queue" class="queue-section" aria-labelledby="queue-heading">
+      <div class="panel queue-panel">
+        <div class="queue-header">
+          <div class="queue-title-group">
+            <h2 id="queue-heading" class="panel-title">Transfer Queue</h2>
+            <span id="queue-summary" class="queue-summary">0 items</span>
+          </div>
+
+          <div class="queue-controls">
+            <div class="filter-tabs" role="group" aria-label="Filter queue">
+              <button type="button" class="filter-btn is-active" data-filter="all" aria-pressed="true">All</button>
+              <button type="button" class="filter-btn" data-filter="active" aria-pressed="false">Active</button>
+              <button type="button" class="filter-btn" data-filter="completed" aria-pressed="false">Completed</button>
+            </div>
+            <button type="button" id="clear-completed-btn" class="btn btn-ghost">Clear Completed</button>
+          </div>
+        </div>
+
+        <div id="queue-empty" class="state-box">
+          <p id="queue-empty-title" class="state-title">Transfer queue is empty</p>
+          <p id="queue-empty-desc" class="state-desc">Analyze a link or submit a batch above to begin a multicore download.</p>
+        </div>
+
+        <div id="queue-error" class="state-box state-box-error" role="alert" hidden>
+          <p class="state-title">Unable to reach Tornado backend</p>
+          <p id="queue-error-msg" class="state-desc">Check that the Tornado server is running and reachable.</p>
+          <button type="button" id="queue-reconnect-btn" class="btn btn-secondary">Reconnect</button>
+        </div>
+
+        <ul id="queue-list" class="queue-list" aria-live="polite" hidden></ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <dl class="telemetry-strip" aria-label="Host telemetry">
+        <div class="telemetry-item">
+          <dt>CPU Cores</dt>
+          <dd id="tel-cores" class="mono">--</dd>
+        </div>
+        <div class="telemetry-item">
+          <dt>Workers</dt>
+          <dd id="tel-workers" class="mono">--</dd>
+        </div>
+        <div class="telemetry-item">
+          <dt>Active Jobs</dt>
+          <dd id="tel-active" class="mono">--</dd>
+        </div>
+        <div class="telemetry-item">
+          <dt>Disk Free</dt>
+          <dd id="tel-disk" class="mono">--</dd>
+        </div>
+        <div class="telemetry-item">
+          <dt>File TTL</dt>
+          <dd id="tel-ttl" class="mono">--</dd>
+        </div>
+        <div class="telemetry-item">
+          <dt>Uptime</dt>
+          <dd id="tel-uptime" class="mono">--</dd>
+        </div>
+      </dl>
+      <p class="footer-note">TORNADO self-hosted media worker</p>
+    </div>
+  </footer>
+
+  <div id="live-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <script src="app.js" defer></script>
+</body>
+</html>
